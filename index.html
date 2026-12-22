@@ -35,6 +35,14 @@
     <label class="field">Notes (optional)
       <textarea id="note" rows="2" maxlength="1000" placeholder="What you ate, how you felt…"></textarea>
     </label>
+    <div class="field">Picture (optional)
+      <div class="photo-row">
+        <img id="photo-preview" alt="Picture for this reading" hidden>
+        <button type="button" id="photo-pick">Add picture</button>
+        <button type="button" id="photo-remove" class="danger" hidden>Remove</button>
+      </div>
+      <input type="file" id="photo-file" accept="image/*" hidden>
+    </div>
     <p id="error" class="error" role="alert"></p>
     <button class="primary" id="save">Save reading</button>
     <div class="row" id="edit-actions" hidden>
@@ -64,11 +72,12 @@
     <h2>Backup</h2>
     <p class="muted" id="backup-status"></p>
     <div class="row">
-      <button type="button" id="export">Export CSV</button>
-      <button type="button" id="import">Restore CSV</button>
+      <button type="button" id="backup">Full backup</button>
+      <button type="button" id="import">Restore</button>
     </div>
-    <input type="file" id="file" accept=".csv,text/csv" hidden>
-    <p class="muted">Readings are stored only on this device. Deleting the app deletes them, so export a copy regularly.</p>
+    <div class="row"><button type="button" id="export">Export CSV (no pictures)</button></div>
+    <input type="file" id="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+    <p class="muted">Readings and pictures are stored only on this device. Deleting the app deletes them, so save a full backup regularly. The CSV is for a spreadsheet or your doctor.</p>
   </section>
 
   <section class="card">
@@ -85,7 +94,9 @@
       <a href="https://www.cdc.gov/diabetes/treatment/treatment-low-blood-sugar-hypoglycemia.html" target="_blank" rel="noopener">low blood sugar</a>.</p>
   </section>
 </main>
+<dialog id="viewer" aria-label="Picture"><img id="viewer-img" alt="Picture for this reading"><p id="viewer-text"></p><button type="button" id="viewer-close">Close</button></dialog>
 <script src="logic.js"></script>
+<script src="photos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

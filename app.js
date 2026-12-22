@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const KEY = 'blood-sugar.readings', BACKUP_KEY = 'blood-sugar.lastExport';
+const KEY = 'blood-sugar.readings', BACKUP_KEY = 'blood-sugar.lastExport', FULL_KEY = 'blood-sugar.lastBackup';
 const SHORT = { all: 'All', fasting: 'Fasting', after: 'Right after', later: '1–2 hours' };
 let readings = [], editing = null, chosen = null, days = 14, filter = 'all', shown = 30, locked = false;
 
@@ -25,7 +25,8 @@ function store(next) {
   if (locked) return false;
   try { localStorage.setItem(KEY, JSON.stringify(next)); }
   catch { problem('This reading could not be saved on this device. Export a backup, then try again.'); return false; }
-  readings = next; problem(''); return true;
+  readings = next; ready = null; $('backup').textContent = 'Full backup'; // an older prepared backup is now out of date
+  problem(''); return true;
 }
 
 function segments(box, options, current, pick) {
@@ -50,25 +51,83 @@ function resetForm() {
   editing = chosen = null;
   $('form').reset(); $('at').value = localStamp(new Date());
   $('error').textContent = ''; $('form-title').textContent = 'New reading'; $('save').textContent = 'Save reading';
-  $('edit-actions').hidden = true; drawTypes();
+  $('edit-actions').hidden = true; setPhoto(null); drawTypes();
 }
 function edit(r) {
   editing = r.id; chosen = r.type;
   $('value').value = r.value; $('at').value = r.at; $('note').value = r.note || '';
   $('error').textContent = ''; $('form-title').textContent = 'Edit reading'; $('save').textContent = 'Save changes';
-  $('edit-actions').hidden = false; $('result').replaceChildren(); drawTypes();
+  $('edit-actions').hidden = false; $('result').replaceChildren(); setPhoto(r.photo); drawTypes();
   $('form').scrollIntoView({ block: 'start' });
 }
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
 
-$('form').onsubmit = e => {
+// Picture for the entry being filled in: newPhoto is unsaved, keptPhoto is already stored.
+let newPhoto = null, keptPhoto = null, photoTurn = 0, previewURL = null;
+function showPreview(url) {
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL = newPhoto ? url : null; // stored thumbnails are shared, so leave those alone
+  $('photo-preview').hidden = !url;
+  if (url) $('photo-preview').src = url; else $('photo-preview').removeAttribute('src');
+  const has = !!(newPhoto || keptPhoto);
+  $('photo-pick').textContent = has ? 'Change picture' : 'Add picture';
+  $('photo-remove').hidden = !has;
+}
+function setPhoto(id) {
+  const turn = ++photoTurn;
+  newPhoto = null; keptPhoto = id || null; $('save').disabled = false; showPreview(null);
+  if (id) thumbURL(id).then(u => { if (turn === photoTurn) showPreview(u); });
+}
+$('photo-pick').onclick = () => $('photo-file').click();
+$('photo-remove').onclick = () => setPhoto(null);
+$('photo-file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const turn = ++photoTurn;
+  $('error').textContent = ''; $('save').disabled = true; $('photo-pick').textContent = 'Preparing…';
+  try {
+    const p = await shrinkPhoto(f);
+    if (turn !== photoTurn) return;
+    newPhoto = p; showPreview(jpegURL(p.thumb));
+  } catch {
+    if (turn !== photoTurn) return;
+    $('photo-pick').textContent = newPhoto || keptPhoto ? 'Change picture' : 'Add picture';
+    $('error').textContent = 'That picture couldn’t be opened. Try another one.';
+  }
+  $('save').disabled = false;
+};
+async function viewPhoto(r) {
+  const p = await photoGet(r.photo).catch(() => null);
+  if (!p) return alert('That picture couldn’t be found on this device.');
+  const url = jpegURL(p.full), d = new Date(r.at);
+  $('viewer-img').src = url;
+  $('viewer-text').textContent = `${r.value} mg/dL · ${TYPES[r.type].label}\n${fmtDay(d)}, ${fmtTime(d)}${r.note ? '\n' + r.note : ''}`;
+  $('viewer').onclose = () => { $('viewer-img').removeAttribute('src'); URL.revokeObjectURL(url); };
+  $('viewer').showModal();
+}
+$('viewer-close').onclick = () => $('viewer').close();
+$('viewer').onclick = e => { if (e.target === $('viewer')) $('viewer').close(); };
+
+$('form').onsubmit = async e => {
   e.preventDefault();
-  const text = $('value').value.trim();
-  const r = { id: editing || newId(), value: /^\d+$/.test(text) ? Number(text) : NaN, type: chosen, at: $('at').value.slice(0, 16), note: $('note').value.trim() };
+  if ($('save').disabled) return;
+  const text = $('value').value.trim(), id = editing, picture = newPhoto;
+  const r = { id: id || newId(), value: /^\d+$/.test(text) ? Number(text) : NaN, type: chosen, at: $('at').value.slice(0, 16), note: $('note').value.trim() };
   const err = check(r);
   $('error').textContent = err;
   if (err) return;
-  if (!store(editing ? readings.map(x => x.id === editing ? r : x) : [...readings, r])) return;
+  if (picture) r.photo = newId(); else if (keptPhoto) r.photo = keptPhoto;
+  if (picture) {
+    const turn = photoTurn;
+    $('save').disabled = true;
+    try { await photoPut(r.photo, picture); }
+    catch { $('save').disabled = false; $('error').textContent = 'The picture couldn’t be saved, so this reading isn’t saved yet. Try again, or remove the picture.'; return; }
+    $('save').disabled = false;
+    if (turn !== photoTurn) { photoDelete(r.photo); return; } // cancelled or changed meanwhile
+  }
+  const old = readings.find(x => x.id === id)?.photo;
+  if (!store(id ? readings.map(x => x.id === id ? r : x) : [...readings, r])) { if (picture) photoDelete(r.photo); return; }
+  if (old && old !== r.photo) photoDelete(old);
   document.activeElement?.blur();
   resetForm(); draw(); showResult(r);
 };
@@ -83,7 +142,8 @@ function showResult(r) {
 }
 $('cancel').onclick = resetForm;
 $('delete').onclick = () => {
-  if (confirm('Delete this reading?') && store(readings.filter(r => r.id !== editing))) { resetForm(); draw(); }
+  const old = readings.find(r => r.id === editing)?.photo;
+  if (confirm('Delete this reading?') && store(readings.filter(r => r.id !== editing))) { if (old) photoDelete(old); resetForm(); draw(); }
 };
 
 function draw() {
@@ -98,8 +158,8 @@ function draw() {
   }));
   drawChart(recent.filter(r => filter === 'all' || r.type === filter));
   drawHistory();
-  const last = localStorage.getItem(BACKUP_KEY);
-  $('backup-status').textContent = last ? `Last export: ${fmtDay(new Date(last))}` : 'Not exported yet.';
+  const last = k => { const t = localStorage.getItem(k); return t ? fmtDay(new Date(t)) : 'never'; };
+  $('backup-status').textContent = `Last full backup: ${last(FULL_KEY)}. Last CSV: ${last(BACKUP_KEY)}.`;
 }
 
 function drawChart(list) {
@@ -172,37 +232,73 @@ function drawHistory() {
       el('b', { textContent: r.value }), el('i', { className: s.tone, textContent: s.icon }));
     const day = el('td', { textContent: fmtShort(d) });
     if (d.getFullYear() !== thisYear) day.append(el('small', { textContent: d.getFullYear() }));
+    const note = el('td', { className: 'note', textContent: r.note || '' });
+    if (r.photo) {
+      const img = el('img', { alt: '' });
+      thumbURL(r.photo).then(u => { if (u) img.src = u; });
+      note.append(el('button', { type: 'button', className: 'thumb', ariaLabel: 'View picture', onclick: e => { e.stopPropagation(); viewPhoto(r); } }, img));
+    }
     return el('tr', { className: 'item', onclick: () => edit(r) }, day, el('td', { textContent: fmtTime(d) }),
-      el('td', { className: 'status' }, value), el('td', { textContent: SHORT[r.type] }), el('td', { className: 'note', textContent: r.note || '' }));
+      el('td', { className: 'status' }, value), el('td', { textContent: SHORT[r.type] }), note);
   });
   $('history').replaceChildren(el('table', {}, el('thead', {}, head), el('tbody', {}, ...rows)));
 }
 $('more').onclick = () => { shown += 60; drawHistory(); };
 
+async function shareFile(file) {
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] });
+  const a = el('a', { href: URL.createObjectURL(file), download: file.name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
 $('export').onclick = async () => {
   if (!readings.length) return alert('There are no readings to export yet.');
-  const file = new File([toCSV(readings)], `blood-sugar-${localStamp(new Date()).slice(0, 10)}.csv`, { type: 'text/csv' });
   try {
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-    else {
-      const a = el('a', { href: URL.createObjectURL(file), download: file.name });
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    }
+    await shareFile(new File([toCSV(readings)], `blood-sugar-${localStamp(new Date()).slice(0, 10)}.csv`, { type: 'text/csv' }));
     localStorage.setItem(BACKUP_KEY, new Date().toISOString()); draw();
   } catch (e) { if (e.name !== 'AbortError') alert('The export didn’t work. Please try again.'); }
 };
+// iPhone only opens the share sheet right after a tap. If preparing took too long, a second tap saves the file.
+let ready = null;
+$('backup').onclick = async () => {
+  if (!readings.length) return alert('There are no readings to back up yet.');
+  const b = $('backup');
+  try {
+    if (!ready) {
+      b.disabled = true; b.textContent = 'Preparing…';
+      ready = await makeBackup(readings);
+    }
+    b.disabled = false; b.textContent = 'Save backup file';
+    await shareFile(ready.file);
+    if (ready.missing) alert(`${ready.missing} pictures couldn’t be found and aren’t in this backup.`);
+    localStorage.setItem(FULL_KEY, new Date().toISOString());
+    ready = null; b.textContent = 'Full backup'; draw();
+  } catch (e) {
+    b.disabled = false;
+    if (e.name === 'NotAllowedError' && ready) return alert('Your backup is ready. Tap “Save backup file” to save it.');
+    ready = null; b.textContent = 'Full backup';
+    if (e.name !== 'AbortError') alert('The backup didn’t work. Please try again.');
+  }
+};
+async function restore(text) {
+  const { readings: found, skipped } = text.startsWith(BACKUP_HEAD) ? readBackup(text) : fromCSV(text);
+  const next = readings.map(r => ({ ...r })), have = new Map(next.map(r => [sameKey(r), r])), added = [];
+  let fresh = 0;
+  try {
+    for (const { picture, ...r } of found) {
+      let mine = have.get(sameKey(r));
+      if (!mine) { mine = { ...r, id: newId() }; next.push(mine); have.set(sameKey(r), mine); fresh++; }
+      if (picture && !mine.photo) { const id = newId(); await photoPut(id, picture); added.push(id); mine.photo = id; }
+    }
+  } catch { added.forEach(photoDelete); throw new Error('There wasn’t enough room to restore the pictures. Nothing was changed.'); }
+  if (!store(next)) { added.forEach(photoDelete); return; }
+  draw();
+  return `Added ${fresh} readings and ${added.length} pictures. ${found.length - fresh} readings were already here.` + (skipped ? ` ${skipped} rows couldn’t be read.` : '');
+}
 $('import').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try {
-    const { readings: found, skipped } = fromCSV(await f.text());
-    const have = new Set(readings.map(sameKey));
-    const fresh = found.filter(r => !have.has(sameKey(r))).map(r => ({ ...r, id: newId() }));
-    if (!store([...readings, ...fresh])) return;
-    draw();
-    alert(`Added ${fresh.length} readings. ${found.length - fresh.length} were already here.` + (skipped ? ` ${skipped} rows couldn’t be read.` : ''));
-  } catch (err) { alert(err.message); }
+  try { const msg = await restore(await f.text()); if (msg) alert(msg); } catch (err) { alert(err.message); }
 };
 
 load(); resetForm(); draw();
@@ -212,7 +308,7 @@ addEventListener('storage', () => { load(); draw(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   // Reopened later: refresh the clock unless an entry is in progress.
-  if (!editing && !$('value').value && !$('note').value && !chosen) $('at').value = localStamp(new Date());
+  if (!editing && !$('value').value && !$('note').value && !chosen && !newPhoto) $('at').value = localStamp(new Date());
   draw();
 });
 navigator.storage?.persist?.();
