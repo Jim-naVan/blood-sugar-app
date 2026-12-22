@@ -158,18 +158,24 @@ function drawChart(list) {
 }
 
 function drawHistory() {
-  const sorted = [...readings].sort(newestFirst), out = []; let day = '';
-  for (const r of sorted.slice(0, shown)) {
-    const d = new Date(r.at);
-    if (r.at.slice(0, 10) !== day) { day = r.at.slice(0, 10); out.push(el('h3', { className: 'day', textContent: fmtDay(d) })); }
-    const b = el('button', { type: 'button', className: 'item', onclick: () => edit(r) },
-      el('b', { textContent: r.value }), el('span', {}, TYPES[r.type].label, el('br'), el('small', { textContent: fmtTime(d) })), statusTag(r));
-    if (r.note) b.append(el('span', { className: 'note', textContent: r.note }));
-    out.push(b);
-  }
-  if (!out.length) out.push(el('p', { className: 'empty', textContent: 'Your readings will appear here. Tap one to edit or delete it.' }));
-  $('history').replaceChildren(...out);
+  const sorted = [...readings].sort(newestFirst), thisYear = new Date().getFullYear();
   $('more').hidden = sorted.length <= shown;
+  $('history-key').hidden = !sorted.length;
+  if (!sorted.length) {
+    $('history').replaceChildren(el('p', { className: 'empty', textContent: 'Your readings will appear here. Tap one to edit or delete it.' }));
+    return;
+  }
+  const head = el('tr', {}, ...['Date', 'Time', 'mg/dL', 'Type', 'Notes'].map(t => el('th', { scope: 'col', textContent: t })));
+  const rows = sorted.slice(0, shown).map(r => {
+    const d = new Date(r.at), s = status(r.type, r.value);
+    const value = el('button', { type: 'button', ariaLabel: `${r.value}, ${s.label}. Edit reading` },
+      el('b', { textContent: r.value }), el('i', { className: s.tone, textContent: s.icon }));
+    const day = el('td', { textContent: fmtShort(d) });
+    if (d.getFullYear() !== thisYear) day.append(el('small', { textContent: d.getFullYear() }));
+    return el('tr', { className: 'item', onclick: () => edit(r) }, day, el('td', { textContent: fmtTime(d) }),
+      el('td', { className: 'status' }, value), el('td', { textContent: SHORT[r.type] }), el('td', { className: 'note', textContent: r.note || '' }));
+  });
+  $('history').replaceChildren(el('table', {}, el('thead', {}, head), el('tbody', {}, ...rows)));
 }
 $('more').onclick = () => { shown += 60; drawHistory(); };
 
