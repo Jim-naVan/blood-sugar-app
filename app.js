@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const KEY = 'blood-sugar.readings', BACKUP_KEY = 'blood-sugar.lastExport', FULL_KEY = 'blood-sugar.lastBackup';
 const SHORT = { all: 'All', fasting: 'Fasting', after: 'Right after', later: '1–2 hours' };
-let readings = [], editing = null, chosen = null, days = 14, filter = 'all', shown = 30, locked = false;
+let readings = [], editing = null, chosen = null, days = 14, filter = 'all', shown = 30, histFilter = 'all', locked = false;
 
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
@@ -218,11 +218,14 @@ function drawChart(list) {
 }
 
 function drawHistory() {
-  const sorted = [...readings].sort(newestFirst), thisYear = new Date().getFullYear();
+  segments($('history-filters'), [['all', 'All'], ['in', 'In target'], ['out', 'Out of range']], histFilter, k => { histFilter = k; shown = 30; drawHistory(); });
+  // Right after eating has no CDC target, so those readings count as out of range only when low.
+  const group = r => ({ in: 'in', none: '' })[status(r.type, r.value).key] ?? 'out';
+  const sorted = readings.filter(r => histFilter === 'all' || group(r) === histFilter).sort(newestFirst), thisYear = new Date().getFullYear();
   $('more').hidden = sorted.length <= shown;
   $('history-key').hidden = !sorted.length;
   if (!sorted.length) {
-    $('history').replaceChildren(el('p', { className: 'empty', textContent: 'Your readings will appear here. Tap one to edit or delete it.' }));
+    $('history').replaceChildren(el('p', { className: 'empty', textContent: readings.length ? 'No readings in this group yet.' : 'Your readings will appear here. Tap one to edit or delete it.' }));
     return;
   }
   const head = el('tr', {}, ...['Date', 'Time', 'mg/dL', 'Type', 'Notes'].map(t => el('th', { scope: 'col', textContent: t })));
