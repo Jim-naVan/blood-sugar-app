@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blood Sugar</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blood Sugar">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Blood Sugar</h1>
+  <p id="problem" class="alert" role="alert" hidden></p>
+
+  <form id="form" class="card" novalidate>
+    <h2 id="form-title">New reading</h2>
+    <label class="value-row" for="value">
+      <input id="value" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="–" aria-label="Blood sugar in mg/dL">
+      <span>mg/dL</span>
+    </label>
+    <fieldset>
+      <legend>When was this?</legend>
+      <div class="segments" id="types"></div>
+    </fieldset>
+    <label class="field">Date and time
+      <input id="at" type="datetime-local">
+    </label>
+    <label class="field">Notes (optional)
+      <textarea id="note" rows="2" maxlength="1000" placeholder="What you ate, how you felt…"></textarea>
+    </label>
+    <p id="error" class="error" role="alert"></p>
+    <button class="primary" id="save">Save reading</button>
+    <div class="row" id="edit-actions" hidden>
+      <button type="button" id="cancel">Cancel</button>
+      <button type="button" id="delete" class="danger">Delete</button>
+    </div>
+  </form>
+  <div id="result" role="status"></div>
+
+  <section class="card">
+    <h2>Trend</h2>
+    <div class="segments small" id="ranges" role="group" aria-label="Date range"></div>
+    <div class="averages" id="averages"></div>
+    <div class="segments small" id="filters" role="group" aria-label="Reading type shown on chart"></div>
+    <div id="chart"></div>
+    <p id="chart-caption" class="muted"></p>
+  </section>
+
+  <section class="card">
+    <h2>History</h2>
+    <div id="history"></div>
+    <button type="button" id="more" hidden>Show older readings</button>
+  </section>
+
+  <section class="card">
+    <h2>Backup</h2>
+    <p class="muted" id="backup-status"></p>
+    <div class="row">
+      <button type="button" id="export">Export CSV</button>
+      <button type="button" id="import">Restore CSV</button>
+    </div>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+    <p class="muted">Readings are stored only on this device. Deleting the app deletes them, so export a copy regularly.</p>
+  </section>
+
+  <section class="card">
+    <h2>Target ranges</h2>
+    <dl>
+      <dt>Fasting (CDC “before meals”)</dt><dd>80 to 130 mg/dL</dd>
+      <dt>1–2 hours after eating</dt><dd>Below 180 mg/dL</dd>
+      <dt>Right after eating</dt><dd>No CDC target</dd>
+      <dt>Low, at any time</dt><dd>Below 70 mg/dL</dd>
+      <dt>Severely low</dt><dd>Below 55 mg/dL</dd>
+    </dl>
+    <p class="muted">General CDC targets for most people with diabetes who aren’t pregnant. Yours may differ, so follow your doctor’s advice. Sources:
+      <a href="https://www.cdc.gov/diabetes/diabetes-testing/monitoring-blood-sugar.html" target="_blank" rel="noopener">targets</a>,
+      <a href="https://www.cdc.gov/diabetes/treatment/treatment-low-blood-sugar-hypoglycemia.html" target="_blank" rel="noopener">low blood sugar</a>.</p>
+  </section>
+</main>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
