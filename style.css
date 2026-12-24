@@ -48,3 +48,8 @@ dialog{border:0;border-radius:16px;padding:12px;background:var(--surface);color:
 dialog img{display:block;max-width:100%;max-height:65vh;max-height:65dvh;margin:auto;border-radius:10px}dialog p{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}dialog button{width:100%}
 button:disabled{opacity:.5}
 #history-filters{margin-bottom:14px}
+/* History rows alternate light blue and white */
+:root{--stripe:#e3f0fd}@media(prefers-color-scheme:dark){:root{--stripe:#1c2b3b}}
+#history table{width:calc(100% + 16px);margin:0 -8px}
+#history tbody tr:nth-child(odd) td{background:var(--stripe)}
+#history th:first-child,#history td:first-child{padding-left:8px}#history th:last-child,#history td:last-child{padding-right:8px}
