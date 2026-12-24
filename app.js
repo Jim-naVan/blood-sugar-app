@@ -70,7 +70,7 @@ function showPreview(url) {
   $('photo-preview').hidden = !url;
   if (url) $('photo-preview').src = url; else $('photo-preview').removeAttribute('src');
   const has = !!(newPhoto || keptPhoto);
-  $('photo-pick').textContent = has ? 'Change picture' : 'Add picture';
+  $('photo-pick').textContent = 'Choose picture';
   $('photo-remove').hidden = !has;
 }
 function setPhoto(id) {
@@ -78,9 +78,11 @@ function setPhoto(id) {
   newPhoto = null; keptPhoto = id || null; $('save').disabled = false; showPreview(null);
   if (id) thumbURL(id).then(u => { if (turn === photoTurn) showPreview(u); });
 }
+// Two buttons, because newer Android phones offer only the gallery for a plain picture input.
+$('photo-snap').onclick = () => $('photo-camera').click();
 $('photo-pick').onclick = () => $('photo-file').click();
 $('photo-remove').onclick = () => setPhoto(null);
-$('photo-file').onchange = async e => {
+$('photo-file').onchange = $('photo-camera').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   const turn = ++photoTurn;
@@ -91,7 +93,7 @@ $('photo-file').onchange = async e => {
     newPhoto = p; showPreview(jpegURL(p.thumb));
   } catch {
     if (turn !== photoTurn) return;
-    $('photo-pick').textContent = newPhoto || keptPhoto ? 'Change picture' : 'Add picture';
+    $('photo-pick').textContent = 'Choose picture';
     $('error').textContent = 'That picture couldn’t be opened. Try another one.';
   }
   $('save').disabled = false;

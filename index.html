@@ -38,10 +38,12 @@
     <div class="field">Picture (optional)
       <div class="photo-row">
         <img id="photo-preview" alt="Picture for this reading" hidden>
-        <button type="button" id="photo-pick">Add picture</button>
+        <button type="button" id="photo-snap">Take photo</button>
+        <button type="button" id="photo-pick">Choose picture</button>
         <button type="button" id="photo-remove" class="danger" hidden>Remove</button>
       </div>
       <input type="file" id="photo-file" accept="image/*" hidden>
+      <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden>
     </div>
     <p id="error" class="error" role="alert"></p>
     <button class="primary" id="save">Save reading</button>
