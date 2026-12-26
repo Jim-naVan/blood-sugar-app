@@ -1,4 +1,4 @@
-:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--muted:#666;--line:#e7e7e7;--axis:#c2c2c2;--accent:#2370cd;--danger:#b3261e;
+:root{color-scheme:light dark;--page:#d9e9fb;--surface:#f8fbff;--ink:#191919;--muted:#565b61;--line:#d3dfec;--axis:#9fb0c2;--accent:#2370cd;--danger:#b3261e;
 --fasting:#257de0;--right-after:#f47230;--later:#00b894;--good:#0aac23;--warn:#fbb315;--crit:#dc3c3d}
 @media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--muted:#9c9c9c;--line:#303030;--axis:#474747;--accent:#2370cd;--danger:#ff8a80;
 --fasting:#338ced;--right-after:#e76624;--later:#00a888}}
